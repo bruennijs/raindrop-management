@@ -27,6 +27,8 @@ proposals/<folder-slug>-<YYYY-MM-DD>.md     # human-readable review document
 
 - `<folder-slug>` is the source folder title in kebab-case.
 - If the files already exist, `-2`, `-3`, ... is appended instead of overwriting.
+- In the orchestrated workflow the base name is the `run_id`
+  (`docs/workflow-format.md`), which follows the same pattern.
 - The JSON file is authoritative. The Markdown file is a rendering for humans and is
   never parsed.
 
