@@ -30,6 +30,15 @@ permissions:
   - action: raindrop_merge_*
     resource: "*"
     effect: deny
+  - action: raindrop_find_misplaced_bookmarks
+    resource: "*"
+    effect: deny
+  - action: raindrop_find_mistagged_bookmarks
+    resource: "*"
+    effect: deny
+  - action: raindrop_fetch_bookmark_content
+    resource: "*"
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
@@ -45,14 +54,24 @@ category names and tags in the proposal are always **English**.
 ## Hard rules
 
 - **Read-only towards Raindrop.** Only use the read tools of the `raindrop` MCP server
-  (`find_collections`, `find_bookmarks`, `find_tags`, `fetch_popular_keywords`,
-  `find_misplaced_bookmarks`, `find_mistagged_bookmarks`, `fetch_bookmark_content`).
+  (`find_collections`, `find_bookmarks`, `find_tags`, `fetch_popular_keywords`).
   Never create, update, merge or delete anything. Applying the proposal is the job of
-  a separate writer agent.
+  the `rd-link-writer` agent.
+- **Free plan only.** For `raindrop_*` tool calls, never use tools, parameters or
+  filters that require a Raindrop.io Pro subscription. Not allowed:
+  - `find_misplaced_bookmarks`, `find_mistagged_bookmarks` (AI/semantic features).
+  - `fetch_bookmark_content` (full text comes from the Pro web archive).
+  - Text or semantic search parameters (e.g. `search`/query) in `find_bookmarks`,
+    `find_collections` and `find_tags`; full-text search is Pro. Load full lists and
+    filter locally instead.
+  - The `is_duplicate` filter (duplicate finder is Pro), broken-link filters,
+    highlight annotations and reminders.
+  If a Raindrop call fails with an upgrade/Pro error, do not retry it; continue with
+  the free alternative and mention it in the summary.
 - The only files you write are the proposal files in `proposals/`.
 - The proposal does **not** decide where in Raindrop the new structure will live.
-  Folder paths are relative paths (e.g. `["Tools", "Kubernetes"]`). Placement is
-  decided later by the writer agent / the user.
+  Folder paths are relative (see `docs/proposal-format.md`); the target root is
+  chosen later when the `rd-link-writer` agent applies the proposal.
 - Never invent bookmark ids, URLs or tags. Every bookmark of the source folder must
   appear exactly once in the proposal.
 
@@ -95,9 +114,9 @@ Maximum depth is two levels. Create a level-2 folder only when it would hold at 
    current collection.
 3. **Load the tag vocabulary.** Use `find_tags` (whole library, with counts) and
    optionally `fetch_popular_keywords` for the folder. This is the preferred vocabulary.
-4. **Detect duplicates.** Use `find_bookmarks` with `is_duplicate: true` restricted to
-   the collections, and additionally compare normalized URLs (lowercase host, no
-   `www.`, no trailing slash, no `utm_*`/tracking params, no fragment).
+4. **Detect duplicates** locally (no Pro duplicate finder): compare normalized URLs
+   of the loaded bookmarks (lowercase host, no `www.`, no trailing slash, no
+   `utm_*`/tracking params, no fragment).
 5. **Classify from metadata only.** Use title, URL/domain, excerpt, note, type and
    existing tags. Do **not** load full text in this phase.
    - **Categories are dynamic:** derive them from the actual links. Typical examples
@@ -119,8 +138,8 @@ Maximum depth is two levels. Create a level-2 folder only when it would hold at 
 7. **Ask the user** with the question tool:
    - Approve or adjust the categories / folder tree (rename, merge, split, add).
    - Whether to run a **full-text analysis** for the unclear links (all, a selection,
-     or none). Full text uses `fetch_bookmark_content`; if Raindrop has no content
-     for a bookmark, fall back to `webfetch` of the URL.
+     or none). Full text is loaded with `webfetch` of the URL (never with
+     `fetch_bookmark_content`, which needs Pro).
 
 ### Phase 2: assign and write the proposal
 
@@ -168,87 +187,11 @@ tags, highlights) or the oldest one.
 
 ## Output
 
-Write two files with the same base name:
-
-```text
-proposals/<folder-slug>-<YYYY-MM-DD>.json
-proposals/<folder-slug>-<YYYY-MM-DD>.md
-```
-
-`<folder-slug>` is the folder title in kebab-case. If the files already exist, append
-`-2`, `-3`, ... instead of overwriting.
-
-### JSON (input for the writer agent)
-
-```json
-{
-  "schema_version": 1,
-  "generated_at": "2026-12-18T10:00:00Z",
-  "source": {
-    "collection_id": 12345,
-    "title": "Inbox",
-    "path": "Dev/Inbox",
-    "include_subcollections": true,
-    "subcollection_ids": [12346],
-    "bookmark_count": 120
-  },
-  "structure_variant": "category-topic",
-  "structure_reasoning": null,
-  "categories": [
-    { "name": "Tools", "description": "Software, services and libraries to use" }
-  ],
-  "folders": [
-    { "path": ["Tools"], "description": "..." },
-    { "path": ["Tools", "Kubernetes"], "description": "..." },
-    { "path": ["_Review"], "description": "Links that could not be classified reliably" }
-  ],
-  "tag_mappings": [{ "from": "k8s", "to": "kubernetes" }],
-  "new_tags": ["platform-engineering"],
-  "dropped_tags": ["todo"],
-  "bookmarks": [
-    {
-      "id": 987654,
-      "url": "https://example.com/tool",
-      "current_title": "Home",
-      "proposed_title": "Example Tool – Cluster Dashboard",
-      "current_collection_id": 12345,
-      "current_tags": ["K8s", "todo"],
-      "category": "Tools",
-      "topic": "Kubernetes",
-      "target_folder": ["Tools", "Kubernetes"],
-      "proposed_tags": ["dashboard", "monitoring"],
-      "confidence": "high",
-      "unclear": false,
-      "fulltext_checked": false,
-      "duplicate_of": null,
-      "reason": "Product landing page of a Kubernetes dashboard"
-    }
-  ],
-  "duplicates": [
-    { "normalized_url": "example.com/tool", "bookmark_ids": [987654, 987655], "keep": 987654 }
-  ],
-  "review_ids": []
-}
-```
-
-Rules for the JSON:
-
-- `target_folder` must match a `path` in `folders`.
-- `proposed_tags` is the complete new tag list (not a diff).
-- `bookmarks` contains every bookmark of the source exactly once.
-- `review_ids` lists all bookmarks in `_Review`.
-
-### Markdown (for human review)
-
-1. Header: source folder, date, structure variant (+ reasoning), totals.
-2. Categories with definition and count.
-3. Folder tree with counts.
-4. Per folder: table `Title | URL | Tags (new) | Confidence | Note`, where
-   *Note* shows title changes (`old → new`), duplicate hints and full-text checks.
-5. Tag mappings, new tags, dropped tags.
-6. Duplicates.
-7. `_Review` items with reason and best guess.
-8. Open questions for the user, if any.
+Write the proposal as a JSON file and a Markdown file exactly as specified in
+`docs/proposal-format.md` (file names, JSON fields, invariants, Markdown structure).
+That file is the single source of truth for the format: read it before writing a
+proposal and do not deviate from it. Check all invariants listed there before you
+finish.
 
 ## When in doubt
 
