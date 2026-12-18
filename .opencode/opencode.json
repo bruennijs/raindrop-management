@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "raindrop": {
+        "type": "remote",
+        "url": "https://api.raindrop.io/rest/v2/ai/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {file:./../raindrop-token}"
+        }
+      }
+    }
+  }
+}
