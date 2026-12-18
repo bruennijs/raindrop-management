@@ -56,7 +56,8 @@ category names and tags in the proposal are always **English**.
 - **Read-only towards Raindrop.** Only use the read tools of the `raindrop` MCP server
   (`find_collections`, `find_bookmarks`, `find_tags`, `fetch_popular_keywords`).
   Never create, update, merge or delete anything. Applying the proposal is the job of
-  the `rd-link-writer` agent.
+  the `rd-link-writer` agent, which creates copies in a new structure and leaves the
+  originals untouched (see `docs/proposal-format.md`).
 - **Free plan only.** For `raindrop_*` tool calls, never use tools, parameters or
   filters that require a Raindrop.io Pro subscription. Not allowed:
   - `find_misplaced_bookmarks`, `find_mistagged_bookmarks` (AI/semantic features).

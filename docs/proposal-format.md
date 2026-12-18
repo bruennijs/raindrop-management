@@ -7,6 +7,15 @@ only here and bump `schema_version` on incompatible changes.
 
 Example: `proposals/ai-2026-12-18.json`.
 
+## Semantics
+
+A proposal describes the **target state of a new structure built from copies**.
+Bookmark `id`s and `current_*` fields refer to the original bookmarks, which serve
+only as the source of the copies. Applying a proposal never moves, changes or deletes
+the originals, their collections or tags; `target_folder`, `proposed_title` and
+`proposed_tags` describe the copy. Removing the old structure is always a manual
+step.
+
 ## Files
 
 A proposal consists of two files with the same base name:
@@ -122,7 +131,7 @@ proposals/<folder-slug>-<YYYY-MM-DD>.md     # human-readable review document
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | integer | Raindrop bookmark id (existing bookmark). |
+| `id` | integer | Raindrop id of the original bookmark (source of the copy). |
 | `url` | string | Bookmark URL at analysis time. |
 | `current_title` | string | Title at analysis time. |
 | `proposed_title` | string or `null` | New title; `null` = keep the current title. |
@@ -130,7 +139,7 @@ proposals/<folder-slug>-<YYYY-MM-DD>.md     # human-readable review document
 | `current_tags` | array of strings | Tags at analysis time, as stored in Raindrop. |
 | `category` | string | Assigned category (one of `categories[].name`). |
 | `topic` | string | Assigned topic (subject area). |
-| `target_folder` | array of strings | Target folder path; matches one `folders[].path`. |
+| `target_folder` | array of strings | Folder path of the copy; matches one `folders[].path`. |
 | `proposed_tags` | array of strings | **Complete** new tag list (not a diff), max. 5, `lowercase-kebab-case`. |
 | `confidence` | string | `high`, `medium` or `low`. |
 | `unclear` | boolean | Classification was not reliable from metadata. |
